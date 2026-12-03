@@ -1,189 +1,166 @@
-import time
-import random
-import sys
-from functools import wraps
+import csv
+import os
 
 
+# ამოცანა 1 - ჩანაწერების ჟურნალი
+def task1_journal():
+    filename = "journal.txt"
 
-#  ნაწილი I - ფუნქციები და დეკორატორები
+    while True:
+        entry = input("შეიყვანეთ ჩანაწერი (გასასვლელად - exit): ")
 
+        if entry == "exit":
+            break
 
-# 1. ფუნქცია როგორც ობიექტი
-# ამოცანა 1.1 - ფუნქციების ლექსიკონი
+        with open(filename, "a", encoding="utf-8") as file:
+            file.write(entry + "\n")
 
 
-def add(a, b):
-    return a + b
 
-def sub(a, b):
-    return a - b
+# ამოცანა 2 - პროდუქტების გაფილტვრა ფასის მიხედვით
 
-def mul(a, b):
-    return a * b
+def task2_filter_products():
+    while True:
+        value = input("შეიყვანეთ მინიმალური ფასი: ")
+        try:
+            min_price = float(value)
+            break
+        except ValueError:
+            print("შეცდომა: გთხოვთ, შეიყვანეთ რიცხვი.")
 
-def div(a, b):
-    if b == 0:
-        return "Error: division by zero"
-    return a / b
+    with open("products.csv", "r", encoding="utf-8", newline="") as file:
+        reader = csv.DictReader(file)
+        fieldnames = reader.fieldnames
+        products = list(reader)
 
-operations = {
-    "add": add,
-    "sub": sub,
-    "mul": mul,
-    "div": div,
-}
+    # ზღვრის ტოლი ფასი არ ითვლება
+    filtered = [p for p in products if float(p["price"]) > min_price]
 
-a = float(input("Enter first number: "))
-b = float(input("Enter second number: "))
-op = input("Enter operation (add, sub, mul, div): ").strip().lower()
+    with open("filtered_products.csv", "w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(filtered)
 
-if op in operations:
-    func = operations[op]
-    print("Result:", func(a, b))
-else:
-    print("Unknown operation")
+    print(f"ნაპოვნია {len(filtered)} პროდუქტი. შედეგი ჩაწერილია filtered_products.csv-ში.")
 
 
+# ამოცანა 3 - კონტაქტების წიგნი
 
-# 2. დეკორატორები
-# ამოცანა 2.1 - მისალმება
+CONTACTS_FILE = "contacts.csv"
+CONTACT_FIELDS = ["name", "phone", "email"]
 
-def greet(func):
-    def wrapper(*args, **kwargs):
-        print("Starting...")
-        result = func(*args, **kwargs)
-        print("Done!")
-        return result
-    return wrapper
 
+def read_contacts():
+    if not os.path.exists(CONTACTS_FILE):
+        return []
+    with open(CONTACTS_FILE, "r", encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
 
-@greet
-def say_sum(x, y):
-    return x + y
 
-print(say_sum(3, 4))
+def write_contacts(contacts):
+    with open(CONTACTS_FILE, "w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=CONTACT_FIELDS)
+        writer.writeheader()
+        writer.writerows(contacts)
 
 
+def print_contact(contact):
+    print(f"სახელი: {contact['name']} | ტელეფონი: {contact['phone']} | "
+          f"ელ. ფოსტა: {contact['email']}")
 
-# ამოცანა 2.2 - დროის გაზომვა
 
+def show_all():
+    contacts = read_contacts()
+    if not contacts:
+        print("კონტაქტები არ არის.")
+        return
+    for contact in contacts:
+        print_contact(contact)
 
-def timer(func):
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        start = time.time()
-        result = func(*args, **kwargs)
-        end = time.time()
-        print(f"{func.__name__} executed in {end - start:.4f} seconds")
-        return result
-    return wrapper
 
+def add_contact():
+    name = input("შეიყვანეთ სახელი: ")
+    phone = input("შეიყვანეთ ტელეფონის ნომერი: ")
+    email = input("შეიყვანეთ ელ. ფოსტა: ")
 
-@timer
-def big_loop(n):
-    total = 0
-    for i in range(n):
-        total += i
-    return total
+    contacts = read_contacts()
+    contacts.append({"name": name, "phone": phone, "email": email})
+    write_contacts(contacts)
+    print("კონტაქტი დაემატა.")
 
-print(big_loop(10_000_000))
 
+def search_contact():
+    name = input("შეიყვანეთ სახელი: ")
+    found = False
+    for contact in read_contacts():
+        if contact["name"].lower() == name.lower():
+            print_contact(contact)
+            found = True
+    if not found:
+        print("ასეთი კონტაქტი ვერ მოიძებნა.")
 
 
-# 3. დეკორატორი პარამეტრით
-# ამოცანა 3.1 - მინიმალური ასაკი
-
-def min_age(limit):
-    def decorator(func):
-        @wraps(func)
-        def wrapper(age, *args, **kwargs):
-            if age < limit:
-                print("Access denied")
-                return None
-            return func(age, *args, **kwargs)
-        return wrapper
-    return decorator
-
-
-@min_age(18)
-def enter_club(age):
-    print("Welcome!")
-
-enter_club(20)  # Welcome!
-enter_club(15)  # Access denied
-
-
-
-# ამოცანა 3.2 - ხელახლა ცდა
-
-
-def retry(times):
-    def decorator(func):
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            for attempt in range(times):
-                try:
-                    return func(*args, **kwargs)
-                except Exception:
-                    pass
-            print("All attempts failed")
-        return wrapper
-    return decorator
-
-
-@retry(5)
-def random_division():
-    number = random.randint(0, 3)  # 25%-იანი შანსით მივიღებთ 0-ს
-    print(f"Dividing 10 by {number}")
-    result = 10 / number
-    print(f"Result: {result}")
-
-random_division()
-
-
-#  ნაწილი II - გენერატორები
-
-
-#
-# ამოცანა 1 - ლუწი რიცხვები
-
-
-def evens(n):
-    for i in range(0, n + 1, 2):
-        yield i
-
-
-for num in evens(10):
-    print(num)
-# 0 2 4 6 8 10 (თითო ხაზზე)
-
-
-
-# ამოცანა 2 - კენტი რიცხვების კვადრატები
-
-total = sum(x ** 2 for x in range(1, 11) if x % 2 == 1)
-print(total)  # 165
-
-
-
-# ამოცანა 3 - გაერთიანება yield from-ით
-
-
-def my_chain(*iterables):
-    for it in iterables:
-        yield from it
-
-
-print(list(my_chain([1, 2], (3, 4), "ab")))
-# [1, 2, 3, 4, 'a', 'b']
-
-
-
-# ამოცანა 4 - მეხსიერების შედარება
-
-squares_list = [x ** 2 for x in range(1, 100_001)]
-squares_gen = (x ** 2 for x in range(1, 100_001))
-
-print("List:     ", sys.getsizeof(squares_list), "bytes")
-print("Generator:", sys.getsizeof(squares_gen), "bytes")
-
+def delete_contact():
+    name = input("შეიყვანეთ სახელი: ")
+    contacts = read_contacts()
+    remaining = [c for c in contacts if c["name"].lower() != name.lower()]
+
+    if len(remaining) == len(contacts):
+        print("ასეთი კონტაქტი ვერ მოიძებნა.")
+    else:
+        write_contacts(remaining)
+        print("კონტაქტი წაიშალა.")
+
+
+def task3_contacts():
+    while True:
+        print("\n1. ყველა კონტაქტის ნახვა")
+        print("2. კონტაქტის დამატება")
+        print("3. კონტაქტის ძებნა სახელით")
+        print("4. კონტაქტის წაშლა")
+        print("5. გასვლა")
+
+        choice = input("აირჩიეთ მოქმედება: ")
+
+        if choice == "1":
+            show_all()
+        elif choice == "2":
+            add_contact()
+        elif choice == "3":
+            search_contact()
+        elif choice == "4":
+            delete_contact()
+        elif choice == "5":
+            break
+        else:
+            print("ასეთი მოქმედება არ არსებობს, სცადეთ თავიდან.")
+
+
+
+# მთავარი მენიუ
+
+def main():
+    while True:
+        print("\n=== აირჩიეთ ამოცანა ===")
+        print("1. ჩანაწერების ჟურნალი")
+        print("2. პროდუქტების გაფილტვრა")
+        print("3. კონტაქტების წიგნი")
+        print("0. გასვლა")
+
+        choice = input("ამოცანის ნომერი: ")
+
+        if choice == "1":
+            task1_journal()
+        elif choice == "2":
+            task2_filter_products()
+        elif choice == "3":
+            task3_contacts()
+        elif choice == "0":
+            print("ნახვამდის!")
+            break
+        else:
+            print("არასწორი არჩევანი, სცადეთ თავიდან.")
+
+
+if __name__ == "__main__":
+    main()
