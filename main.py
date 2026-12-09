@@ -1,166 +1,102 @@
-import csv
-import os
+#  ამოცანა 1 - წიგნი
+class Book:
+    def __init__(self, title, author, pages):
+        self.title = title
+        self.author = author
+        self.pages = pages
+
+    def info(self):
+        print(f"{self.title} - {self.author} ({self.pages} გვერდი)")
 
 
-# ამოცანა 1 - ჩანაწერების ჟურნალი
-def task1_journal():
-    filename = "journal.txt"
-
-    while True:
-        entry = input("შეიყვანეთ ჩანაწერი (გასასვლელად - exit): ")
-
-        if entry == "exit":
-            break
-
-        with open(filename, "a", encoding="utf-8") as file:
-            file.write(entry + "\n")
+book_1 = Book('ვეფხისტყაოსანი', 'შოთა რუსთაველი', 320)
+book_2 = Book('მარტყოფელი', 'ილია ჭავჭავაძე', 120)
+book_1.info()
+book_2.info()
 
 
+#  ამოცანა 2 - მართკუთხედი
+class Rectangle:
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
 
-# ამოცანა 2 - პროდუქტების გაფილტვრა ფასის მიხედვით
+    def area(self):
+        return self.width * self.height
 
-def task2_filter_products():
-    while True:
-        value = input("შეიყვანეთ მინიმალური ფასი: ")
-        try:
-            min_price = float(value)
-            break
-        except ValueError:
-            print("შეცდომა: გთხოვთ, შეიყვანეთ რიცხვი.")
+    def perimeter(self):
+        return 2 * (self.width + self.height)
 
-    with open("products.csv", "r", encoding="utf-8", newline="") as file:
-        reader = csv.DictReader(file)
-        fieldnames = reader.fieldnames
-        products = list(reader)
-
-    # ზღვრის ტოლი ფასი არ ითვლება
-    filtered = [p for p in products if float(p["price"]) > min_price]
-
-    with open("filtered_products.csv", "w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(filtered)
-
-    print(f"ნაპოვნია {len(filtered)} პროდუქტი. შედეგი ჩაწერილია filtered_products.csv-ში.")
+    def is_square(self):
+        return self.width == self.height
 
 
-# ამოცანა 3 - კონტაქტების წიგნი
-
-CONTACTS_FILE = "contacts.csv"
-CONTACT_FIELDS = ["name", "phone", "email"]
-
-
-def read_contacts():
-    if not os.path.exists(CONTACTS_FILE):
-        return []
-    with open(CONTACTS_FILE, "r", encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
+rectangle = Rectangle(4, 6)
+print(rectangle.area())        # 24
+print(rectangle.perimeter())   # 20
+print(rectangle.is_square())   # False
+print(Rectangle(5, 5).is_square())  # True
 
 
-def write_contacts(contacts):
-    with open(CONTACTS_FILE, "w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=CONTACT_FIELDS)
-        writer.writeheader()
-        writer.writerows(contacts)
+#ამოცანა 3 - სტუდენტი
+class Student:
+    university = 'თბილისის სახელმწიფო უნივერსიტეტი'  # საერთოა ყველა სტუდენტისთვის
 
+    def __init__(self, name):
+        self.name = name
+        self.grades = []  # თითოეულ სტუდენტს საკუთარი სია აქვს
 
-def print_contact(contact):
-    print(f"სახელი: {contact['name']} | ტელეფონი: {contact['phone']} | "
-          f"ელ. ფოსტა: {contact['email']}")
-
-
-def show_all():
-    contacts = read_contacts()
-    if not contacts:
-        print("კონტაქტები არ არის.")
-        return
-    for contact in contacts:
-        print_contact(contact)
-
-
-def add_contact():
-    name = input("შეიყვანეთ სახელი: ")
-    phone = input("შეიყვანეთ ტელეფონის ნომერი: ")
-    email = input("შეიყვანეთ ელ. ფოსტა: ")
-
-    contacts = read_contacts()
-    contacts.append({"name": name, "phone": phone, "email": email})
-    write_contacts(contacts)
-    print("კონტაქტი დაემატა.")
-
-
-def search_contact():
-    name = input("შეიყვანეთ სახელი: ")
-    found = False
-    for contact in read_contacts():
-        if contact["name"].lower() == name.lower():
-            print_contact(contact)
-            found = True
-    if not found:
-        print("ასეთი კონტაქტი ვერ მოიძებნა.")
-
-
-def delete_contact():
-    name = input("შეიყვანეთ სახელი: ")
-    contacts = read_contacts()
-    remaining = [c for c in contacts if c["name"].lower() != name.lower()]
-
-    if len(remaining) == len(contacts):
-        print("ასეთი კონტაქტი ვერ მოიძებნა.")
-    else:
-        write_contacts(remaining)
-        print("კონტაქტი წაიშალა.")
-
-
-def task3_contacts():
-    while True:
-        print("\n1. ყველა კონტაქტის ნახვა")
-        print("2. კონტაქტის დამატება")
-        print("3. კონტაქტის ძებნა სახელით")
-        print("4. კონტაქტის წაშლა")
-        print("5. გასვლა")
-
-        choice = input("აირჩიეთ მოქმედება: ")
-
-        if choice == "1":
-            show_all()
-        elif choice == "2":
-            add_contact()
-        elif choice == "3":
-            search_contact()
-        elif choice == "4":
-            delete_contact()
-        elif choice == "5":
-            break
+    def add_grade(self, grade):
+        if 0 <= grade <= 100:
+            self.grades.append(grade)
         else:
-            print("ასეთი მოქმედება არ არსებობს, სცადეთ თავიდან.")
+            print("ქულა უნდა იყოს 0-დან 100-მდე!")
+
+    def average(self):
+        if len(self.grades) == 0:
+            return 0
+        return sum(self.grades) / len(self.grades)
 
 
+student_1 = Student('გიორგი')
+student_2 = Student('მარიამი')
 
-# მთავარი მენიუ
+student_1.add_grade(90)
+student_1.add_grade(80)
+student_1.add_grade(100)
+student_1.add_grade(150)  # შეტყობინება გამოვა
 
-def main():
-    while True:
-        print("\n=== აირჩიეთ ამოცანა ===")
-        print("1. ჩანაწერების ჟურნალი")
-        print("2. პროდუქტების გაფილტვრა")
-        print("3. კონტაქტების წიგნი")
-        print("0. გასვლა")
+print(student_1.average())  # 90.0
+print(student_2.average())  # 0
+print(student_1.grades, student_2.grades)  # [90, 80, 100] []
 
-        choice = input("ამოცანის ნომერი: ")
 
-        if choice == "1":
-            task1_journal()
-        elif choice == "2":
-            task2_filter_products()
-        elif choice == "3":
-            task3_contacts()
-        elif choice == "0":
-            print("ნახვამდის!")
-            break
+# ამოცანა 4 - საბანკო ანგარიში
+class BankAccount:
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self.balance = balance
+
+    def deposit(self, amount):
+        if amount <= 0:
+            print("თანხა უნდა იყოს 0-ზე მეტი!")
         else:
-            print("არასწორი არჩევანი, სცადეთ თავიდან.")
+            self.balance += amount
+
+    def withdraw(self, amount):
+        if amount <= 0:
+            print("თანხა უნდა იყოს 0-ზე მეტი!")
+        elif amount > self.balance:
+            print("არასაკმარისი თანხა!")
+        else:
+            self.balance -= amount
+
+    def show_balance(self):
+        print(f"{self.owner}: {self.balance} ლარი")
 
 
-if __name__ == "__main__":
-    main()
+account = BankAccount('ნინო', 100)
+account.deposit(50)
+account.withdraw(500)   # არასაკმარისი თანხა
+account.withdraw(70)
+account.show_balance()  # ნინო: 80 ლარი
