@@ -1,9 +1,10 @@
 import json
+import os
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
 
-#  1 dump / load 
+# 1. dump / load
 def save_json(path, data):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
@@ -40,9 +41,10 @@ def task1():
     with open("broken.json", "w", encoding="utf-8") as f:
         f.write('[\n    {\n        "first_name": "ნიკა",\n        "last_name":')
     print(load_json("broken.json"))
+    os.remove("broken.json")
 
 
-#  2  მორგებული Encoder 
+#  2. მორგებული Encoder
 class CustomSerializer(json.JSONEncoder):
     def default(self, obj):
         # datetime არის date-ის შვილობილი კლასი, ორივეს აქვს isoformat()
@@ -71,7 +73,7 @@ def task2():
         json.dump(order, f, cls=CustomSerializer, ensure_ascii=False, indent=4)
 
 
-#  3 მორგებული Decoder
+# 3. მორგებული Decoder 
 def datetime_hook(dct):
     for key, value in dct.items():
         if key.endswith("_at") and isinstance(value, str):
@@ -86,7 +88,7 @@ def task3():
     print(type(order["created_at"]))
 
 
-# 4 to_dict / from_dict
+#  4. to_dict / from_dict 
 class Car:
     def __init__(self, brand, model, year, price):
         self.brand = brand
@@ -122,7 +124,7 @@ def task4():
     print(loaded)
 
 
-#  5  dataclass და asdict 
+#  5. dataclass და asdict 
 @dataclass
 class Course:
     title: str
