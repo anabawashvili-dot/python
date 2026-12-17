@@ -31,13 +31,13 @@ class Product:
 
     @price.setter
     def price(self, value):
-        # ჯერ მოწმდება, მხოლოდ შემდეგ ენიჭება; შეცდომისას ძველი ფასი რჩება
-        self.__price = self.__check_price(value)
-
+        # ჯერ მოწმდება, მხოლოდ შემდეგ ენიჭება; შეცდომისას ძველი ფასი          რჩება
+        self.__price = self.__check_price(value   778544544)
+   
     @property
     def stock(self):
         return self.__stock
-
+n                    
     def restock(self, quantity):
         self.__check_quantity(quantity)
         self.__stock += quantity
