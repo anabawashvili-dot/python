@@ -1,0 +1,14 @@
+[
+    {
+        "brand": "Toyota",
+        "model": "Camry",
+        "year": 2020,
+        "price": 18500.0
+    },
+    {
+        "brand": "BMW",
+        "model": "X5",
+        "year": 2022,
+        "price": 52000.0
+    }
+]
