@@ -1,159 +1,323 @@
+
 import json
-import os
-from dataclasses import asdict, dataclass
-from datetime import date, datetime
+import requests
+from pydantic import BaseModel, ValidationError
+
+BASE_URL = "https://6b26caf115c95b15f6100a5f.mockapi.io/api/v1"
 
 
-# 1. dump / load
-def save_json(path, data):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=4)
+# 1. Pydantic მოდელები
 
-
-def load_json(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return []
-    except json.JSONDecodeError as e:
-        print(f"ფაილი {path} დაზიანებულია: {e}")
-        return []
-
-
-def task1():
-    students = [
-        {"first_name": "ნიკა", "last_name": "ბერიძე", "grades": [90, 85, 88]},
-        {"first_name": "ანა", "last_name": "კვარაცხელია", "grades": [100, 95, 98]},
-        {"first_name": "გიორგი", "last_name": "მაისურაძე", "grades": [70, 80, 75]},
-    ]
-    save_json("students.json", students)
-
-    for s in load_json("students.json"):
-        grades = s["grades"]
-        average = sum(grades) / len(grades) if grades else 0
-        print(f"{s['first_name']} {s['last_name']}: {average:.2f}")
-
-    # არარსებული ფაილი
-    print(load_json("missing.json"))
-
-    # დაზიანებული ფაილი (JSON შუაში წყდება)
-    with open("broken.json", "w", encoding="utf-8") as f:
-        f.write('[\n    {\n        "first_name": "ნიკა",\n        "last_name":')
-    print(load_json("broken.json"))
-    os.remove("broken.json")
-
-
-#  2. მორგებული Encoder
-class CustomSerializer(json.JSONEncoder):
-    def default(self, obj):
-        # datetime არის date-ის შვილობილი კლასი, ორივეს აქვს isoformat()
-        if isinstance(obj, date):
-            return obj.isoformat()
-        if isinstance(obj, set):
-            return sorted(obj)
-        return super().default(obj)
-
-
-def task2():
-    data = {
-        "created": datetime(2026, 12, 16, 20, 37, 3),
-        "birthday": date(1999, 5, 17),
-        "tags": {"python", "json", "backend"},
-    }
-    print(json.dumps(data, cls=CustomSerializer))
-
-    order = {
-        "id": 101,
-        "created_at": datetime(2026, 12, 16, 20, 37, 3),
-        "items": {"milk", "bread", "apple"},
-        "total": 12.5,
-    }
-    with open("orders.json", "w", encoding="utf-8") as f:
-        json.dump(order, f, cls=CustomSerializer, ensure_ascii=False, indent=4)
-
-
-# 3. მორგებული Decoder 
-def datetime_hook(dct):
-    for key, value in dct.items():
-        if key.endswith("_at") and isinstance(value, str):
-            dct[key] = datetime.fromisoformat(value)
-    return dct
-
-
-def task3():
-    with open("orders.json", encoding="utf-8") as f:
-        order = json.load(f, object_hook=datetime_hook)
-    print(order)
-    print(type(order["created_at"]))
-
-
-#  4. to_dict / from_dict 
-class Car:
-    def __init__(self, brand, model, year, price):
-        self.brand = brand
-        self.model = model
-        self.year = year
-        self.price = price
-
-    def to_dict(self):
-        return {
-            "brand": self.brand,
-            "model": self.model,
-            "year": self.year,
-            "price": self.price,
-        }
-
-    @classmethod
-    def from_dict(cls, data):
-        return cls(data["brand"], data["model"], data["year"], data["price"])
-
-    def __repr__(self):
-        return f"Car({self.brand}, {self.model}, {self.year}, {self.price})"
-
-
-def task4():
-    cars = [
-        Car("Toyota", "Camry", 2020, 18500.0),
-        Car("BMW", "X5", 2022, 52000.0),
-    ]
-    save_json("cars.json", [car.to_dict() for car in cars])
-
-    with open("cars.json", encoding="utf-8") as f:
-        loaded = json.load(f, object_hook=Car.from_dict)
-    print(loaded)
-
-
-#  5. dataclass და asdict 
-@dataclass
-class Course:
+class BookIn(BaseModel):
     title: str
-    credits: int
+    author: str
+    year: int
+    genre: str
+    pages: int
+    price: float
+    in_stock: bool
 
 
-@dataclass
-class Teacher:
-    name: str
-    courses: list[Course]
+class Book(BookIn):
+    id: str
 
 
-def task5():
-    teacher = Teacher(
-        "მარიამ ჯავახიშვილი",
-        [Course("Python", 6), Course("Databases", 5)],
-    )
-    text = json.dumps(asdict(teacher), ensure_ascii=False)
-    print(text)
+# JSON ფაილის წაკითხვა
 
-    data = json.loads(text)
-    restored = Teacher(
-        name=data["name"],
-        courses=[Course(**c) for c in data["courses"]],
-    )
-    print(restored)
+with open("books.json", "r", encoding="utf-8") as file:
+    books_data = json.load(file)
+
+print("წიგნების რაოდენობა:", len(books_data))
+
+for i, book in enumerate(books_data[:3], 1):
+    print(f"{i}. {book['title']}")
+
+books = []
+
+for i, item in enumerate(books_data, 1):
+    try:
+        books.append(BookIn.model_validate(item))
+    except ValidationError as error:
+        print(f"არასწორი ჩანაწერია №{i}")
+        print(error)
+
+print(f"ვალიდაცია წარმატებულია: {len(books)} ჩანაწერი")
 
 
-if __name__ == "__main__":
-    for number, task in enumerate((task1, task2, task3, task4, task5), start=1):
-        print(f"\n--- ამოცანა {number} ---")
-        task()
+# 2. BookAPI კლასი
+
+class BookAPI:
+
+    def __init__(self, base_url, timeout=10):
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+
+    def upload_books(self, books):
+        uploaded = 0
+        failed = 0
+
+        for book in books:
+            try:
+                response = requests.post(
+                    f"{self.base_url}/books",
+                    json=book.model_dump(),
+                    timeout=self.timeout
+                )
+                response.raise_for_status()
+
+                new_book = Book.model_validate(response.json())
+                uploaded += 1
+
+                print(
+                    f"აიტვირთა: {new_book.title} "
+                    f"(id={new_book.id})"
+                )
+
+            except (
+                requests.exceptions.HTTPError,
+                requests.exceptions.Timeout,
+                requests.exceptions.ConnectionError,
+                ValidationError
+            ) as error:
+                failed += 1
+                print(f"შეცდომა: {book.title} - {error}")
+
+        print(f"სულ აიტვირთა: {uploaded}, ვერ აიტვირთა: {failed}")
+
+    # 3. GET — ყველა წიგნი
+
+    def get_books(self):
+        response = requests.get(
+            f"{self.base_url}/books",
+            timeout=self.timeout
+        )
+        response.raise_for_status()
+
+        return [
+            Book.model_validate(item)
+            for item in response.json()
+        ]
+
+    # ერთი წიგნის მიღება
+
+    def get_book(self, book_id):
+        try:
+            response = requests.get(
+                f"{self.base_url}/books/{book_id}",
+                timeout=self.timeout
+            )
+            response.raise_for_status()
+
+            return Book.model_validate(response.json())
+
+        except requests.exceptions.HTTPError as error:
+            print(error)
+            return None
+
+        except (
+            requests.exceptions.Timeout,
+            requests.exceptions.ConnectionError
+        ) as error:
+            print(error)
+            return None
+
+    # 4. გვერდებად დაყოფა
+
+    def get_books_page(self, page, limit):
+        try:
+            response = requests.get(
+                f"{self.base_url}/books",
+                params={"page": page, "limit": limit},
+                timeout=self.timeout
+            )
+            response.raise_for_status()
+
+            return [
+                Book.model_validate(item)
+                for item in response.json()
+            ]
+
+        except requests.exceptions.HTTPError as error:
+            print(error)
+            return []
+
+    # ჟანრით ძებნა
+
+    def find_by_genre(self, genre):
+        try:
+            response = requests.get(
+                f"{self.base_url}/books",
+                params={"genre": genre},
+                timeout=self.timeout
+            )
+            response.raise_for_status()
+
+            return [
+                Book.model_validate(item)
+                for item in response.json()
+            ]
+
+        except requests.exceptions.HTTPError as error:
+            print(error)
+            return []
+
+    # 5. PUT — წიგნის განახლება
+
+    def update_book(self, book_id, data):
+        try:
+            response = requests.put(
+                f"{self.base_url}/books/{book_id}",
+                json=data,
+                timeout=self.timeout
+            )
+            response.raise_for_status()
+
+            return Book.model_validate(response.json())
+
+        except requests.exceptions.HTTPError as error:
+            print(error)
+            return None
+
+        except (
+            requests.exceptions.Timeout,
+            requests.exceptions.ConnectionError
+        ) as error:
+            print(error)
+            return None
+
+        except ValidationError as error:
+            print(error)
+            return None
+
+    # 6. DELETE — წიგნის წაშლა
+
+    def delete_book(self, book_id):
+        try:
+            response = requests.delete(
+                f"{self.base_url}/books/{book_id}",
+                timeout=self.timeout
+            )
+            response.raise_for_status()
+
+            print(f"წიგნი {book_id} წაიშალა")
+            return True
+
+        except requests.exceptions.HTTPError as error:
+            print(f"HTTP შეცდომა: {error}")
+            return False
+
+        except requests.exceptions.Timeout as error:
+            print(f"Timeout შეცდომა: {error}")
+            return False
+
+        except requests.exceptions.ConnectionError as error:
+            print(f"კავშირის შეცდომა: {error}")
+            return False
+
+
+# API ობიექტის შექმნა
+
+api = BookAPI(BASE_URL)
+
+
+# 2. წიგნების ატვირთვა — მხოლოდ ერთხელ!
+# api.upload_books(books)
+
+
+# 3. წიგნების წაკითხვა
+
+all_books = api.get_books()
+
+print("\nწიგნების რაოდენობა:", len(all_books))
+
+for book in all_books[:5]:
+    print(book.title)
+
+print("\nარსებული წიგნი:")
+print(api.get_book(7))
+
+print("\nარარსებული წიგნი:")
+print(api.get_book(9999))
+
+
+# 4. გვერდებად დაყოფა და ძებნა
+
+print("\nპირველი გვერდი:")
+
+for book in api.get_books_page(1, 3):
+    print(book.id, book.title)
+
+print("\nFantasy ჟანრი:")
+
+for book in api.find_by_genre("fantasy"):
+    print(book.title)
+
+
+# 5. ერთი წიგნის ფასის შეცვლა
+
+updated = api.update_book(7, {"price": 19.99})
+print(updated)
+
+book = api.get_book(7)
+
+if book:
+    print("ახალი ფასი:", book.price)
+
+
+# 20%-იანი ფასდაკლება — მხოლოდ ერთხელ!
+
+discounted = 0
+
+for book in api.get_books():
+    if book.year < 1950:
+        new_price = round(book.price * 0.8, 2)
+
+        result = api.update_book(
+            book.id,
+            {"price": new_price}
+        )
+
+        if result:
+            discounted += 1
+
+print(f"ფასდაკლება გავრცელდა {discounted} წიგნზე")
+
+
+# 6. წიგნის წაშლა
+
+print(api.delete_book(1))
+print(api.get_book(1))
+print(api.delete_book(9999))
+
+
+# მარაგში არმყოფი წიგნების წაშლა
+
+deleted = 0
+
+for book in api.get_books():
+    if not book.in_stock:
+        if api.delete_book(book.id):
+            deleted += 1
+
+print(f"წაიშალა მარაგში არმყოფი წიგნები: {deleted}")
+
+
+# დარჩენილი წიგნების რაოდენობა
+
+remaining = api.get_books()
+
+print(f"კატალოგში დარჩა: {len(remaining)} წიგნი")
+
+
+# Timeout-ის შემოწმება
+
+timeout_api = BookAPI(BASE_URL, timeout=0.001)
+
+try:
+    timeout_api.get_books()
+
+except requests.exceptions.Timeout as error:
+    print("Timeout შემოწმება:", error)
+
+except requests.exceptions.RequestException as error:
+    print("მოთხოვნის შეცდომა:", error)

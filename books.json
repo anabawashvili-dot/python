@@ -1,0 +1,31 @@
+
+[
+    {
+        
+        "title": "ვეფხისტყაოსანი",
+        "author": "შოთა რუსთაველი",
+        "year": 1712,
+        "genre": "poetry",
+        "pages": 300,
+        "price": 24.99,
+        "in_stock": true
+    },
+    {
+        "title": "კაცია-ადამიანი?!",
+        "author": "ილია ჭავჭავაძე",
+        "year": 1863,
+        "genre": "classic",
+        "pages": 150,
+        "price": 19.99,
+        "in_stock": true
+    },
+    {
+        "title": "1984",
+        "author": "George Orwell",
+        "year": 1949,
+        "genre": "dystopian",
+        "pages": 328,
+        "price": 24.99,
+        "in_stock": true
+    }
+]
