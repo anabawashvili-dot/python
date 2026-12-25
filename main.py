@@ -1,161 +1,171 @@
-import threading
+import asyncio
 import time
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-from contextlib import nullcontext
 
-import requests
+import aiohttp
+
+BASE_URL = "https://jsonplaceholder.typicode.com/posts"
 
 
-def measure(func):
-    """უშვებს ფუნქციას და აბრუნებს (შედეგი, დრო წამებში)."""
+# ამოცანა 1: await, create_task და gather
+
+async def download(name, seconds):
+    print(f"{name} START")
+    await asyncio.sleep(seconds)
+    print(f"{name} DONE")
+    return f"{name} done"
+
+
+async def with_await():
     start = time.perf_counter()
-    result = func()
-    return result, time.perf_counter() - start
+    result_a = await download("file_a", 3)
+    result_b = await download("file_b", 1)
+    result_c = await download("file_c", 2)
+    elapsed = time.perf_counter() - start
+    print([result_a, result_b, result_c])
+    print(f"ჯამური დრო: {elapsed:.2f} წმ")
+    return elapsed
 
 
-# ამოცანა 1: თანმიმდევრული და პარალელური მოთხოვნები
-
-thread_data = threading.local()
-
-
-def fetch_post(post_id):
-    # თითოეულ thread-ს საკუთარი Session აქვს და კავშირს ხელახლა იყენებს
-    if not hasattr(thread_data, "session"):
-        thread_data.session = requests.Session()
-
-    url = f"https://jsonplaceholder.typicode.com/posts/{post_id}"
-    response = thread_data.session.get(url, timeout=10)
-    response.raise_for_status()
-    return response.json()["title"]
+async def with_create_task():
+    start = time.perf_counter()
+    task_a = asyncio.create_task(download("file_a", 3))
+    task_b = asyncio.create_task(download("file_b", 1))
+    task_c = asyncio.create_task(download("file_c", 2))
+    results = [await task_a, await task_b, await task_c]
+    elapsed = time.perf_counter() - start
+    print(results)
+    print(f"ჯამური დრო: {elapsed:.2f} წმ")
+    return elapsed
 
 
-def fetch_sequential(ids):
+async def with_gather():
+    start = time.perf_counter()
+    results = await asyncio.gather(
+        download("file_a", 3),
+        download("file_b", 1),
+        download("file_c", 2),
+    )
+    elapsed = time.perf_counter() - start
+    print(results)
+    print(f"ჯამური დრო: {elapsed:.2f} წმ")
+    return elapsed
+
+
+async def task1():
+    print("\n=== ამოცანა 1 ===")
+    variants = [
+        ("await, სათითაოდ", with_await),
+        ("create_task", with_create_task),
+        ("gather", with_gather),
+    ]
+    rows = []
+    for name, func in variants:
+        print(f"\n--- {name} ---")
+        rows.append((name, await func()))
+
+    print(f"\n{'ვარიანტი':<20}{'დრო (წმ)':>10}")
+    for name, elapsed in rows:
+        print(f"{name:<20}{elapsed:>10.2f}")
+
+
+# ამოცანა 2: შეცდომების დამუშავება 
+
+async def parse_age(value):
+    await asyncio.sleep(0.5)
+    if not value.isdigit():
+        raise ValueError(f"'{value}' არ არის რიცხვი")
+    return int(value)
+
+
+async def task2():
+    print("\n=== ამოცანა 2 ===")
+    values = ["25", "abc", "31", "-", "40"]
+
+    # return_exceptions გარეშე: პირველივე შეცდომა გადმოდის except-ში
+    try:
+        await asyncio.gather(*(parse_age(v) for v in values))
+    except ValueError as error:
+        print(f"gather (return_exceptions=False): დაიჭირა ValueError: {error}")
+
+    # return_exceptions=True: შეცდომები შედეგების სიაში ხვდება
+    results = await asyncio.gather(
+        *(parse_age(v) for v in values), return_exceptions=True
+    )
+    successful = [r for r in results if not isinstance(r, Exception)]
+    errors_count = len(results) - len(successful)
+
+    print(f"\nშედეგები: {results}")
+    print(f"წარმატებული: {successful}")
+    print(f"შეცდომების რაოდენობა: {errors_count}")
+
+    # შედეგების რიგი values-ის რიგს ემთხვევა
+    print("\nჩავარდნილი მნიშვნელობები:")
+    for value, result in zip(values, results):
+        if isinstance(result, Exception):
+            print(f"'{value}' -> {type(result).__name__}")
+
+
+#  ამოცანა 3: aiohttp 
+
+async def fetch_post(session, post_id):
+    async with session.get(f"{BASE_URL}/{post_id}") as response:
+        response.raise_for_status()
+        data = await response.json()
+        return data["title"]
+
+
+async def fetch_sequential(session, ids):
     titles = []
     for post_id in ids:
-        titles.append(fetch_post(post_id))
+        titles.append(await fetch_post(session, post_id))
     return titles
 
 
-def fetch_threaded(ids, workers):
-    with ThreadPoolExecutor(max_workers=workers) as executor:
-        return list(executor.map(fetch_post, ids))
-
-
-def task1():
-    print("\n=== ამოცანა 1 ===")
-    ids = range(1, 51)
-
-    print("მოთხოვნები იგზავნება, დაელოდეთ...", flush=True)
-    print(f"{'ვარიანტი':<28}{'დრო (წმ)':>10}", flush=True)
-    try:
-        expected, elapsed = measure(lambda: fetch_sequential(ids))
-        print(f"{'თანმიმდევრული':<28}{elapsed:>10.2f}", flush=True)
-
-        for workers in (1, 5, 10, 25):
-            titles, elapsed = measure(lambda: fetch_threaded(ids, workers))
-            assert titles == expected, f"განსხვავებული შედეგი: workers={workers}"
-            name = f"ThreadPool, workers={workers}"
-            print(f"{name:<28}{elapsed:>10.2f}", flush=True)
-    except requests.RequestException as error:
-        print(f"მოთხოვნა ვერ შესრულდა: {error}", flush=True)
-
-
-#  ამოცანა 2: Lock და საბანკო ანგარიში 
-class BankAccount:
-    def __init__(self, balance=0, use_lock=True):
-        self.balance = balance
-        # nullcontext არაფერს აკეთებს, ანუ ეს არის "Lock-ის გარეშე" ვარიანტი
-        self._lock = threading.Lock() if use_lock else nullcontext()
-
-    def deposit(self, amount):
-        with self._lock:
-            current = self.balance
-            time.sleep(0.0001)
-            self.balance = current + amount
-
-    def withdraw(self, amount):
-        # შემოწმებაც Lock-ის შიგნით უნდა იყოს
-        with self._lock:
-            current = self.balance
-            if amount > current:
-                raise ValueError("ანგარიშზე არ არის საკმარისი თანხა")
-            time.sleep(0.0001)
-            self.balance = current - amount
-
-
-def repeat(operation, amount, times=100):
-    for _ in range(times):
-        operation(amount)
-
-
-def run_threads(operations):
-    threads = [threading.Thread(target=repeat, args=(op, 10)) for op in operations]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-
-
-def task2():
-    print("\n=== ამოცანა 2 ===")
-
-    for label, use_lock in (("Lock-ის გარეშე", False), ("Lock-ით", True)):
-        account = BankAccount(0, use_lock=use_lock)
-        run_threads([account.deposit] * 10)
-        print(f"{label}: მოსალოდნელი 10000, მივიღეთ {account.balance}")
-
-    account = BankAccount(5000)
-    run_threads([account.deposit] * 5 + [account.withdraw] * 5)
-    print(f"შეტანა + გატანა: საბოლოო ბალანსი {account.balance}")
-
-
-#ამოცანა 3: CPU ამოცანა 
-
-def is_prime(n):
-    if n < 2:
-        return False
-    for i in range(2, int(n ** 0.5) + 1):
-        if n % i == 0:
-            return False
-    return True
-
-
-def count_primes(start, end):
-    return sum(1 for n in range(start, end) if is_prime(n))
-
-
-def primes_sequential(starts, ends):
-    total = 0
-    for start, end in zip(starts, ends):
-        total += count_primes(start, end)
-    return total
-
-
-def primes_parallel(executor_class, starts, ends):
-    with executor_class(max_workers=4) as executor:
-        return sum(executor.map(count_primes, starts, ends))
-
-
-def task3():
+async def task3():
     print("\n=== ამოცანა 3 ===")
-    ranges = [(i, i + 500_000) for i in range(0, 2_000_000, 500_000)]
-    starts = [start for start, _ in ranges]
-    ends = [end for _, end in ranges]
+    ids = list(range(1, 51))
+    timeout = aiohttp.ClientTimeout(total=10)
 
-    variants = [
-        ("თანმიმდევრული", lambda: primes_sequential(starts, ends)),
-        ("Threads (4)", lambda: primes_parallel(ThreadPoolExecutor, starts, ends)),
-        ("Processes (4)", lambda: primes_parallel(ProcessPoolExecutor, starts, ends)),
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        start = time.perf_counter()
+        sequential = await fetch_sequential(session, ids)
+        sequential_time = time.perf_counter() - start
+
+        start = time.perf_counter()
+        concurrent = await asyncio.gather(*(fetch_post(session, i) for i in ids))
+        gather_time = time.perf_counter() - start
+
+        assert sequential == concurrent, "შედეგები განსხვავდება"
+
+        print(f"{'ვარიანტი':<20}{'დრო (წმ)':>10}")
+        print(f"{'თანმიმდევრული':<20}{sequential_time:>10.2f}")
+        print(f"{'gather':<20}{gather_time:>10.2f}")
+
+        # ჩავარდნილი მოთხოვნები
+        all_ids = ids + [9999, 10000]
+        results = await asyncio.gather(
+            *(fetch_post(session, i) for i in all_ids), return_exceptions=True
+        )
+
+    failed = [
+        (post_id, result)
+        for post_id, result in zip(all_ids, results)
+        if isinstance(result, Exception)
     ]
+    print(f"წარმატებული: {len(results) - len(failed)}")
+    print(f"ჩავარდა: {len(failed)}")
+    for post_id, error in failed:
+        if isinstance(error, aiohttp.ClientResponseError):
+            print(f"post {post_id} -> {error.status}")
+        else:
+            print(f"post {post_id} -> {type(error).__name__}")
 
-    print(f"{'ვარიანტი':<20}{'დრო (წმ)':>10}{'მარტივი რიცხვები':>20}")
-    for name, func in variants:
-        total, elapsed = measure(func)
-        assert total == 148933, f"არასწორი შედეგი: {total}"
-        print(f"{name:<20}{elapsed:>10.2f}{total:>20}")
+
+async def main():
+    await task1()
+    await task2()
+    await task3()
 
 
 if __name__ == "__main__":
-    task1()
-    task2()
-    task3()
+    asyncio.run(main())
